@@ -7,20 +7,34 @@ REVIEWERS_DIR="$SCRIPT_DIR/reviewers"
 
 # Defaults
 do_summary=false
-pr_url=""
+local_mode=false
+target=""
 
 show_help() {
     cat <<EOF
-Usage: claude-code-review.sh [OPTIONS] <PR_URL>
+Usage: claude-code-review.sh [OPTIONS] <PR_URL|GIT_REF>
 
 Run parallel code reviews from three perspectives.
 
 Options:
+    --local      Review local git changes instead of a PR
     --summary    Consolidate all reviews into a final summary
     -h, --help   Show this help
 
 Examples:
+    # Review a GitHub PR
     claude-code-review.sh https://github.com/owner/repo/pull/123
+
+    # Review staged changes
+    claude-code-review.sh --local
+
+    # Review last commit
+    claude-code-review.sh --local HEAD~1
+
+    # Review branch diff against main
+    claude-code-review.sh --local main..HEAD
+
+    # With summary
     claude-code-review.sh --summary https://github.com/owner/repo/pull/123
 EOF
 }
@@ -28,6 +42,10 @@ EOF
 # Parse args
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --local)
+            local_mode=true
+            shift
+            ;;
         --summary)
             do_summary=true
             shift
@@ -41,24 +59,42 @@ while [[ $# -gt 0 ]]; do
             exit 1
             ;;
         *)
-            pr_url="$1"
+            target="$1"
             shift
             ;;
     esac
 done
 
-if [[ -z "$pr_url" ]]; then
-    echo "Error: PR URL required" >&2
-    echo "Run 'claude-code-review.sh --help' for usage" >&2
-    exit 1
-fi
+# Fetch diff based on mode
+if [[ "$local_mode" == true ]]; then
+    if [[ -z "$target" ]]; then
+        # Default: staged changes, or all uncommitted if nothing staged
+        diff=$(git diff --cached)
+        if [[ -z "$diff" ]]; then
+            diff=$(git diff)
+        fi
+    else
+        # Use provided ref (e.g., HEAD~1, main..HEAD)
+        diff=$(git diff "$target")
+    fi
 
-# Fetch diff once
-diff=$("$BIN_DIR/gh-pr-diff.sh" "$pr_url")
+    if [[ -z "$diff" ]]; then
+        echo "Error: No local changes found" >&2
+        exit 1
+    fi
+else
+    if [[ -z "$target" ]]; then
+        echo "Error: PR URL required (or use --local for git changes)" >&2
+        echo "Run 'claude-code-review.sh --help' for usage" >&2
+        exit 1
+    fi
 
-if [[ -z "$diff" ]]; then
-    echo "Error: No diff returned for $pr_url" >&2
-    exit 1
+    diff=$("$BIN_DIR/gh-pr-diff.sh" "$target")
+
+    if [[ -z "$diff" ]]; then
+        echo "Error: No diff returned for $target" >&2
+        exit 1
+    fi
 fi
 
 # Create temp files for output

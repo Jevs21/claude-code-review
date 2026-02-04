@@ -20,11 +20,21 @@ All reviewers focus on low-lift, high-value fixes only.
 ## Usage
 
 ```bash
-# Basic review
+# Review a GitHub PR
 ./claude-code-review.sh https://github.com/owner/repo/pull/123
+
+# Review local staged/uncommitted changes
+./claude-code-review.sh --local
+
+# Review last commit
+./claude-code-review.sh --local HEAD~1
+
+# Review branch diff against main
+./claude-code-review.sh --local main..HEAD
 
 # With consolidated summary
 ./claude-code-review.sh --summary https://github.com/owner/repo/pull/123
+./claude-code-review.sh --local --summary
 ```
 
 ## Setup Alias
