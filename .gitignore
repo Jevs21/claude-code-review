@@ -1,0 +1,22 @@
+# Diff and patch files
+*.diff
+*.patch
+
+# macOS
+.DS_Store
+
+# Editor temp files
+*.swp
+*.swo
+*~
+.*.swp
+
+# IDE
+.idea/
+.vscode/
+*.sublime-*
+
+# Temporary files
+tmp/
+temp/
+.claude
